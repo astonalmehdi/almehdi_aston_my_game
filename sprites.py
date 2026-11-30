@@ -42,7 +42,8 @@ class Player(Sprite):
         self.coins = coins
         self.score = 0
         # Gives us coin sound
-        self.coin_pickup = pg.mixer.Sound("sounds/coin.wav")
+        coin_snd = path.join(self.game.snd_dir, "coin.wav")
+        self.coin_pickup = pg.mixer.Sound(coin_snd)
         # this provides us with raster images for use in animation or otherwise
         self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
         self.image = pg.Surface((16,16))

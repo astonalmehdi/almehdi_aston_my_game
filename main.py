@@ -68,7 +68,8 @@ class Game:
         self.all_tiles = pg.sprite.Group()
 
         # Map
-        tmx_map = load_pygame("images/map.tmx")
+        map_dir = path.join(self.img_dir, "map.tmx")
+        tmx_map = load_pygame(map_dir)
 
         # Collision Tiles
         for x,y, surf in tmx_map.get_layer_by_name("Level").tiles():
@@ -79,8 +80,8 @@ class Game:
                 Tile((x * 16, y * 16), surf, self.all_sprites)
 
         # Props
-        for x,y, surf in tmx_map.get_layer_by_name("Props").tiles():
-            Tile((x * 16, y * 16), surf, self.all_sprites)
+        # for x,y, surf in tmx_map.get_layer_by_name("Props").tiles():
+        #     Tile((x * 16, y * 16), surf, self.all_sprites)
 
         self.player = Player(self, 800, 800, self.all_coins)
 
