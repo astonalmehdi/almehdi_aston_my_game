@@ -21,6 +21,7 @@ from settings import *
 from sprites import *
 from utils import *
 from pytmx.util_pygame import load_pygame
+from math import atan, degrees
 
 # Blueprint for the whole game
 class Game:
@@ -64,7 +65,6 @@ class Game:
         self.all_sprites = AllSprites()
         self.collision_sprites = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
-        self.all_particles = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
 
         # Map
@@ -78,10 +78,6 @@ class Game:
         # BG Tiles
         for x,y, surf in tmx_map.get_layer_by_name("BG").tiles():
                 Tile((x * 16, y * 16), surf, self.all_sprites)
-
-        # Props
-        # for x,y, surf in tmx_map.get_layer_by_name("Props").tiles():
-        #     Tile((x * 16, y * 16), surf, self.all_sprites)
 
         self.player = Player(self, 800, 800, self.all_coins)
 
@@ -107,6 +103,11 @@ class Game:
                 if self.playing:
                     self.playing = False
                 self.running = False
+            if event.type == pg.MOUSEBUTTONDOWN:
+                if event.button == 1:
+                    print(event.pos)
+                    direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
+                    Arrow(self, (self.player.pos - vec(8, 8)).copy(), direction, -degrees(atan(direction.y/direction.x)))
 
     def update(self):
         # This block of code handles processing of changes based on input

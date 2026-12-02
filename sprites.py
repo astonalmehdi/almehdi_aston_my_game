@@ -45,7 +45,6 @@ class Player(Sprite):
         coin_snd = path.join(self.game.snd_dir, "coin.wav")
         self.coin_pickup = pg.mixer.Sound(coin_snd)
         # this provides us with raster images for use in animation or otherwise
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
         self.image = pg.Surface((16,16))
         self.image.fill(RED)
         # self.image = self.spritesheet.get_image(0, 0, 16, 16)
@@ -123,8 +122,6 @@ class Player(Sprite):
         if hits:
             # Plays coin pickup sound and creates particles
             self.coin_pickup.play()
-            for i in range(0, 10):
-                Particle(self.game, self.rect.x, self.rect.y)
 
     def update(self):
         # self.animate()
@@ -215,37 +212,33 @@ class Mob(Sprite):
         self.rect.center = self.hit_rect.center
 
 # Copied from wall
-class Particle(Sprite):
-    def __init__(self, game, x, y):
-        # Creates particle attributes
-        self.groups = game.all_sprites, game.all_particles
+class Arrow(Sprite):
+    def __init__(self, game, pos, direction, angle):
+        # Creates arrow attributes
+        self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
         self.game = game
-        # Size and color
-        self.image = pg.Surface((TILESIZE/8, TILESIZE/8))
-        self.image.fill(RED)
+        # Changes the size and orientation of the arrow depending on the direction
+        self.image = pg.image.load(path.join(self.game.img_dir, "arrow.png"))
+        self.image = pg.transform.scale(self.image, (self.image.width * 0.02, self.image.height * 0.02))
+        self.image = pg.transform.rotate(self.image, angle)
+        self.image = pg.transform.flip(self.image, True if direction.x < 0 else False, True if direction.x < 0 else False)
         self.rect = self.image.get_rect()
-        # Chooses a random direction to go
-        self.vel = vec(uniform(-1, 1), uniform(-1, 1)) * 15
-        self.pos = vec(x, y)
+        self.vel = direction * 10
+        self.pos = pos
         self.rect.center = self.pos
         # Sets a countdown so that the particles can disappear after a little
         self.countdown = Cooldown()
         self.countdown.event_time = floor(pg.time.get_ticks()/1000)
-        self.x = x * TILESIZE
-        self.y = y * TILESIZE
-        print("Particle instance created")
 
     def update(self):
         # Countsdown till a certain time
         self.countdown.ticking()
-        # Changes color to make them rainbow
-        self.image.fill(choice([RED, GREEN, BLUE, YELLOW]))
         # Moving particle
         self.pos += self.vel
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
-        if self.countdown.delta > 1:
+        if self.countdown.delta > 2:
             self.kill()
 
 class Tile(Sprite):
