@@ -45,10 +45,9 @@ class Player(Sprite):
         coin_snd = path.join(self.game.snd_dir, "coin.wav")
         self.coin_pickup = pg.mixer.Sound(coin_snd)
         # this provides us with raster images for use in animation or otherwise
-        self.image = pg.Surface((16,16))
-        self.image.fill(RED)
-        # self.image = self.spritesheet.get_image(0, 0, 16, 16)
-        # self.image.set_colorkey(BLACK)
+        self.image = pg.image.load(path.join(self.game.img_dir, "Character.png"))
+        self.image = pg.transform.scale(self.image, (self.image.width*0.2, self.image.width*0.3))
+        self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
@@ -87,8 +86,6 @@ class Player(Sprite):
 
     def load_images(self):
         # Loads sprites for player
-        # self.idle_frames = [self.spritesheet.get_image(0,0, TILESIZE,TILESIZE), self.spritesheet.get_image(32,0, TILESIZE,TILESIZE)]
-        # self.moving_frames = [self.spritesheet.get_image(0,0, TILESIZE,TILESIZE), self.spritesheet.get_image(32,0, TILESIZE,TILESIZE)]
         # self.idle_frames = [pg.image.load(path.join(self.game.img_dir, "tarun venkat.jpg"))]
         # self.moving_frames = [pg.image.load(path.join(self.game.img_dir, "tarun venkat.jpg"))]
         pass
@@ -129,6 +126,7 @@ class Player(Sprite):
         self.pos += self.vel * self.game.dt
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
+        self.image.set_colorkey(BLACK)
         self.check_coins()
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")

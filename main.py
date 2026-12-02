@@ -107,7 +107,7 @@ class Game:
                 if event.button == 1:
                     print(event.pos)
                     direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
-                    Arrow(self, (self.player.pos - vec(8, 8)).copy(), direction, -degrees(atan(direction.y/direction.x)))
+                    Arrow(self, vec(self.player.pos.x-8, self.player.pos.y-8), direction, -degrees(atan(direction.y/direction.x)))
 
     def update(self):
         # This block of code handles processing of changes based on input
