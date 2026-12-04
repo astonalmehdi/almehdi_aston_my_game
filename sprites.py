@@ -3,7 +3,7 @@ from pygame.sprite import Sprite
 from settings import *
 from utils import *
 from os import path
-from random import uniform, choice
+from math import degrees, atan
 
 vec = pg.math.Vector2
 
@@ -53,7 +53,6 @@ class Player(Sprite):
         self.rect.y = y
         # player motion attributes
         self.vel = vec(0, 0)
-        self.acc = vec(0, 0)
         self.pos = vec(x, y)
         self.player_fric = -1
         self.hit_rect = PLAYER_HIT_RECT.copy()
@@ -69,7 +68,7 @@ class Player(Sprite):
         self.last_update = 0
         # shooting stuff
         self.can_shoot = True
-        self.shoot_cooldown = 500
+        self.shoot_cooldown = 1250
         self.last_shot = 0
         # accounting for the states of the player
         self.jumping = False # Haven't added jump yet
@@ -172,7 +171,7 @@ class Player(Sprite):
 # copied player class
 class Mob(Sprite):
     def __init__(self, game, x, y):
-        self.groups = game.all_sprites
+        self.groups = game.all_sprites, game.all_zombies
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us with raster images for use in animation or otherwise
@@ -183,17 +182,17 @@ class Mob(Sprite):
         self.rect.x = x
         self.rect.y = y
         # Movement stuff
-        self.speed = 15
+        self.speed = 25
         self.vel = vec(0, 0)
         self.pos = vec(x, y)
-        self.hit_rect = MOB_HIT_RECT
+        self.hit_rect = self.rect.copy()
         # animation stuff
         self.current_frame = 0
         self.last_update = 0
         # accounting for the states of the player
         self.jumping = False
         self.moving = False
-        self.health = 1
+        self.health = 3
 
     def jump(self):
         pass
@@ -243,10 +242,74 @@ class Mob(Sprite):
         if self.health == 0:
             self.game.player.kills += 1
             self.kill()
+
+        if abs(self.pos.x - self.game.player.pos.x) <= 200 and abs(self.pos.y - self.game.player.pos.y) <= 200:
+            self.follow(self.game.player)
+        else:
+            self.vel = vec(0, 0)
         
         self.check_hits()
-        self.follow(self.game.player)
         self.image.set_colorkey(WHITE)
+        self.pos += self.vel * self.speed * self.game.dt
+        self.hit_rect.centerx = self.pos.x
+        collide_with_walls(self, self.game.collision_sprites, "x")
+        self.hit_rect.centery = self.pos.y
+        collide_with_walls(self, self.game.collision_sprites, "y")
+        self.rect.center = self.hit_rect.center
+
+# copied mob class
+class Boss(Sprite):
+    def __init__(self, game, x, y):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.image = self.image = pg.image.load(path.join(self.game.img_dir, "boss.webp"))
+        self.image.set_colorkey(WHITE)
+        self.rect = self.image.get_rect()
+        self.rect.x = x
+        self.rect.y = y
+        # Movement stuff
+        self.speed = 75
+        self.vel = vec(0, 0)
+        self.pos = vec(x, y)
+        self.hit_rect = self.rect.copy()
+        # animation stuff
+        self.current_frame = 0
+        self.last_update = 0
+        # accounting for the states of the player
+        self.jumping = False
+        self.moving = False
+        self.health = 50
+        self.directions =[]
+
+    def follow(self, obj):
+        # figures out what direction they need to go to follow the player
+        direction = vec(obj.rect.centerx - self.rect.centerx, obj.rect.centery - self.rect.centery)
+        if direction.length() > 0:
+            direction = direction.normalize()
+        self.vel = direction
+    
+    def check_hits(self):
+        hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
+        if hits:
+            self.health -= 1
+
+    def bomb(self):
+        for direction in self.directions:
+            Arrow(self.game, vec(self.pos.x, self.pos.y), direction)
+
+    def update(self):
+        # self.animate()
+        if self.health == 0:
+            self.game.player.kills += 1
+            self.kill()
+
+        if abs(self.pos.x - self.game.player.pos.x) <= 400 and abs(self.pos.y - self.game.player.pos.y) <= 400:
+            self.follow(self.game.player)
+        else:
+            self.vel = vec(0, 0)
+        
+        self.check_hits()
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
@@ -256,7 +319,7 @@ class Mob(Sprite):
 
 # Copied from wall
 class Arrow(Sprite):
-    def __init__(self, game, pos, direction, angle):
+    def __init__(self, game, pos, direction):
         # Creates arrow attributes
         self.groups = game.all_sprites, game.all_arrows
         Sprite.__init__(self, self.groups)
@@ -264,7 +327,7 @@ class Arrow(Sprite):
         # Changes the size and orientation of the arrow depending on the direction
         self.image = pg.image.load(path.join(self.game.img_dir, "arrow.png"))
         self.image = pg.transform.scale(self.image, (self.image.width * 0.02, self.image.height * 0.02))
-        self.image = pg.transform.rotate(self.image, angle)
+        self.image = pg.transform.rotate(self.image, -degrees(atan(direction.y/direction.x)))
         self.image = pg.transform.flip(self.image, True if direction.x < 0 else False, True if direction.x < 0 else False)
         self.rect = self.image.get_rect()
         self.vel = direction * 10
@@ -281,7 +344,7 @@ class Arrow(Sprite):
         self.pos += self.vel
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
-        if self.countdown.delta > 2:
+        if self.countdown.delta > 1.2:
             self.kill()
 
 class Tile(Sprite):

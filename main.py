@@ -21,7 +21,6 @@ from settings import *
 from sprites import *
 from utils import *
 from pytmx.util_pygame import load_pygame
-from math import atan, degrees
 
 # Blueprint for the whole game
 class Game:
@@ -33,6 +32,7 @@ class Game:
         self.clock = pg.time.Clock()
         self.running = True
         self.playing = True
+        self.boss_spawned = False
 
     def load_data(self, map):
         # Loads all the sprites and sounds(don't have any yet)
@@ -66,6 +66,7 @@ class Game:
         self.all_coins = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
         self.all_arrows = pg.sprite.Group()
+        self.all_zombies = pg.sprite.Group()
 
         # Map
         map_dir = path.join(self.img_dir, "map.tmx")
@@ -85,6 +86,7 @@ class Game:
                 self.player = Player(self, obj.x, obj.y)
             else:
                 Mob(self, obj.x, obj.y)
+                pass
 
         # plays bg music
         pg.mixer.music.load(path.join(self.snd_dir, "background_music.ogg"))
@@ -113,12 +115,15 @@ class Game:
                     if self.player.can_shoot:
                         self.player.can_shoot = False
                         direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
-                        Arrow(self, vec(self.player.pos.x-8, self.player.pos.y-8), direction, -degrees(atan(direction.y/direction.x)))
+                        Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction)
                         self.player.last_shot = pg.time.get_ticks()
 
     def update(self):
         # This block of code handles processing of changes based on input
         self.all_sprites.update()
+        if not self.all_zombies and not self.boss_spawned:
+            Boss(self, 1775, 2000)
+            self.boss_spawned = True
 
     def draw_text(self, text, size, color, x, y):
         # Draw text on screen anywhere

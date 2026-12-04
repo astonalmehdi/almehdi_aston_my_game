@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="200" height="200" tilewidth="16" tileheight="16" infinite="0" nextlayerid="5" nextobjectid="42">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="200" height="200" tilewidth="16" tileheight="16" infinite="0" nextlayerid="5" nextobjectid="44">
  <tileset firstgid="1" source="void.tsx"/>
  <tileset firstgid="10376" source="full map.tsx"/>
  <layer id="2" name="BG" width="200" height="200">
@@ -307,6 +307,9 @@
    <point/>
   </object>
   <object id="41" name="Player" x="1494" y="1546">
+   <point/>
+  </object>
+  <object id="42" name="Boss" x="1376" y="1964">
    <point/>
   </object>
  </objectgroup>
