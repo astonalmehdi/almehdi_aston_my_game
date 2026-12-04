@@ -4,7 +4,7 @@ from math import floor
 WIDTH = 1024
 HEIGHT = 768
 TILESIZE = 16
-FPS = 30
+FPS = 120
 
 # COLORS
 BLACK = (10, 10, 17)

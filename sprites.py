@@ -34,16 +34,16 @@ def collide_with_walls(sprite, group, dir):
             sprite.hit_rect.centery = sprite.pos.y
 
 class Player(Sprite):
-    def __init__(self, game, x, y, coins):
+    def __init__(self, game, x, y):
         self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
         # Necesary attributes needed for player
         self.game = game
-        self.coins = coins
+        # self.coins = coins
         self.score = 0
         # Gives us coin sound
-        coin_snd = path.join(self.game.snd_dir, "coin.wav")
-        self.coin_pickup = pg.mixer.Sound(coin_snd)
+        # coin_snd = path.join(self.game.snd_dir, "coin.wav")
+        # self.coin_pickup = pg.mixer.Sound(coin_snd)
         # this provides us with raster images for use in animation or otherwise
         self.image = pg.image.load(path.join(self.game.img_dir, "Character.png"))
         self.image = pg.transform.scale(self.image, (self.image.width*0.2, self.image.width*0.3))
@@ -58,27 +58,41 @@ class Player(Sprite):
         self.player_fric = -1
         self.hit_rect = PLAYER_HIT_RECT.copy()
         self.hit_rect.center = self.pos
+        # dash stuff
+        self.can_dash = True
+        self.is_dashing = False
+        self.last_dash = 0
+        self.dash_duration = 200
+        self.dash_cooldown = 1250
         # animation stuff
         self.current_frame = 0
         self.last_update = 0
+        # shooting stuff
+        self.can_shoot = True
+        self.shoot_cooldown = 500
+        self.last_shot = 0
         # accounting for the states of the player
         self.jumping = False # Haven't added jump yet
         self.moving = False
-        self.load_images()
-        print("player instance created")
+        self.kills = 0
 
     def get_keys(self):
         self.vel = vec(0, 0)
         # Checks if any keys are being pressed to move the player
         keys = pg.key.get_pressed()
         if keys[pg.K_a]:
-            self.vel.x = -PLAYER_SPEED
+            self.vel.x -= PLAYER_SPEED
         if keys[pg.K_d]:
-            self.vel.x = PLAYER_SPEED
+            self.vel.x += PLAYER_SPEED
         if keys[pg.K_w]:
-            self.vel.y = -PLAYER_SPEED
+            self.vel.y -= PLAYER_SPEED
         if keys[pg.K_s]:
-            self.vel.y = PLAYER_SPEED
+            self.vel.y += PLAYER_SPEED
+        if keys[pg.K_LSHIFT] and self.can_dash:
+            print('dash')
+            self.can_dash = False
+            self.is_dashing = True
+            self.last_dash = pg.time.get_ticks()
         
 
     def jump(self):
@@ -123,11 +137,32 @@ class Player(Sprite):
     def update(self):
         # self.animate()
         self.get_keys()
+
+        if self.is_dashing:
+            if pg.time.get_ticks() - self.last_dash < self.dash_duration:
+                print(self.vel)
+                self.vel *= 3
+                print(self.vel)
+                print()
+            else:
+                self.is_dashing = False
+
+        if not self.can_dash:
+            if pg.time.get_ticks() - self.last_dash > self.dash_cooldown:
+                self.can_dash = True
+
+        if not self.can_shoot:
+            if pg.time.get_ticks() - self.last_shot  > self.shoot_cooldown:
+                self.can_shoot = True
+
+        if self.kills % 5 == 0:
+            self.shoot_cooldown = 1250 - (self.kills//5) * 20
+        
         self.pos += self.vel * self.game.dt
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
         self.image.set_colorkey(BLACK)
-        self.check_coins()
+        # self.check_coins()
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
         self.hit_rect.centery = self.pos.y
@@ -141,17 +176,16 @@ class Mob(Sprite):
         Sprite.__init__(self, self.groups)
         self.game = game
         # this provides us with raster images for use in animation or otherwise
-        self.spritesheet = Spritesheet(path.join(self.game.img_dir, "sprite_sheet.png"))
-        self.image = pg.Surface((TILESIZE, TILESIZE))
-        self.image = self.spritesheet.get_image(64, 0, TILESIZE, TILESIZE)
-        self.image.set_colorkey(BLACK)
+        self.image = self.image = pg.image.load(path.join(self.game.img_dir, "zombie.webp"))
+        self.image = pg.transform.scale(self.image, (self.image.width*0.05, self.image.width*0.05))
+        self.image.set_colorkey(WHITE)
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
         # Movement stuff
-        self.speed = 100
+        self.speed = 15
         self.vel = vec(0, 0)
-        self.pos = vec(x, y) * TILESIZE
+        self.pos = vec(x, y)
         self.hit_rect = MOB_HIT_RECT
         # animation stuff
         self.current_frame = 0
@@ -159,8 +193,7 @@ class Mob(Sprite):
         # accounting for the states of the player
         self.jumping = False
         self.moving = False
-        self.load_images()
-        print("player instance created")
+        self.health = 1
 
     def jump(self):
         pass
@@ -174,8 +207,9 @@ class Mob(Sprite):
 
     def load_images(self):
         # Loads the sprites for the mob
-        self.idle_frames = [self.spritesheet.get_image(64,0, TILESIZE,TILESIZE), self.spritesheet.get_image(96,0, TILESIZE,TILESIZE)]
-        self.moving_frames = [self.spritesheet.get_image(64,0, TILESIZE,TILESIZE), self.spritesheet.get_image(96,0, TILESIZE,TILESIZE)]
+        # self.idle_frames = [self.spritesheet.get_image(64,0, TILESIZE,TILESIZE), self.spritesheet.get_image(96,0, TILESIZE,TILESIZE)]
+        # self.moving_frames = [self.spritesheet.get_image(64,0, TILESIZE,TILESIZE), self.spritesheet.get_image(96,0, TILESIZE,TILESIZE)]
+        pass
 
     def animate(self):
         # If their are multiple sprites then it will go through them
@@ -199,9 +233,20 @@ class Mob(Sprite):
                 self.rect.bottom = bottom
                 self.image.set_colorkey(BLACK)
 
+    def check_hits(self):
+        hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
+        if hits:
+            self.health -= 1
+
     def update(self):
-        self.animate()
+        # self.animate()
+        if self.health == 0:
+            self.game.player.kills += 1
+            self.kill()
+        
+        self.check_hits()
         self.follow(self.game.player)
+        self.image.set_colorkey(WHITE)
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
@@ -213,7 +258,7 @@ class Mob(Sprite):
 class Arrow(Sprite):
     def __init__(self, game, pos, direction, angle):
         # Creates arrow attributes
-        self.groups = game.all_sprites
+        self.groups = game.all_sprites, game.all_arrows
         Sprite.__init__(self, self.groups)
         self.game = game
         # Changes the size and orientation of the arrow depending on the direction
@@ -261,7 +306,6 @@ class Surface(Sprite):
         self.y = y * TILESIZE
         self.rect.x = self.x
         self.rect.y = self.y
-        print("wall instance created")
 
 # Copied from wall class
 class Coin(Sprite):
@@ -280,4 +324,3 @@ class Coin(Sprite):
         self.y = y * TILESIZE
         self.rect.x = self.x
         self.rect.y = self.y
-        print("wall instance created")

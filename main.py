@@ -30,7 +30,6 @@ class Game:
         pg.init()
         pg.mixer.init()
         self.screen = pg.display.set_mode((WIDTH, HEIGHT))
-        print("game class initialized")
         self.clock = pg.time.Clock()
         self.running = True
         self.playing = True
@@ -66,6 +65,7 @@ class Game:
         self.collision_sprites = pg.sprite.Group()
         self.all_coins = pg.sprite.Group()
         self.all_tiles = pg.sprite.Group()
+        self.all_arrows = pg.sprite.Group()
 
         # Map
         map_dir = path.join(self.img_dir, "map.tmx")
@@ -79,7 +79,12 @@ class Game:
         for x,y, surf in tmx_map.get_layer_by_name("BG").tiles():
                 Tile((x * 16, y * 16), surf, self.all_sprites)
 
-        self.player = Player(self, 800, 800, self.all_coins)
+        # Objects
+        for obj in tmx_map.get_layer_by_name("Entities"):
+            if obj.name == "Player":
+                self.player = Player(self, obj.x, obj.y)
+            else:
+                Mob(self, obj.x, obj.y)
 
         # plays bg music
         pg.mixer.music.load(path.join(self.snd_dir, "background_music.ogg"))
@@ -105,9 +110,11 @@ class Game:
                 self.running = False
             if event.type == pg.MOUSEBUTTONDOWN:
                 if event.button == 1:
-                    print(event.pos)
-                    direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
-                    Arrow(self, vec(self.player.pos.x-8, self.player.pos.y-8), direction, -degrees(atan(direction.y/direction.x)))
+                    if self.player.can_shoot:
+                        self.player.can_shoot = False
+                        direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
+                        Arrow(self, vec(self.player.pos.x-8, self.player.pos.y-8), direction, -degrees(atan(direction.y/direction.x)))
+                        self.player.last_shot = pg.time.get_ticks()
 
     def update(self):
         # This block of code handles processing of changes based on input
