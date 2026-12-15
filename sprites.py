@@ -3,7 +3,8 @@ from pygame.sprite import Sprite
 from settings import *
 from utils import *
 from os import path
-from math import degrees, atan
+from math import degrees, atan, radians, sin, cos
+from random import uniform
 
 vec = pg.math.Vector2
 
@@ -92,7 +93,9 @@ class Player(Sprite):
             self.can_dash = False
             self.is_dashing = True
             self.last_dash = pg.time.get_ticks()
-        
+
+    # def slice(self):
+
 
     def jump(self):
         pass
@@ -182,7 +185,7 @@ class Mob(Sprite):
         self.rect.x = x
         self.rect.y = y
         # Movement stuff
-        self.speed = 25
+        self.speed = 35
         self.vel = vec(0, 0)
         self.pos = vec(x, y)
         self.hit_rect = self.rect.copy()
@@ -235,15 +238,17 @@ class Mob(Sprite):
     def check_hits(self):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
+            self.health -= len(hits)
+        if pg.sprite.collide_rect(self.game.sword, self):
             self.health -= 1
 
     def update(self):
         # self.animate()
-        if self.health == 0:
+        if self.health <= 0:
             self.game.player.kills += 1
             self.kill()
 
-        if abs(self.pos.x - self.game.player.pos.x) <= 200 and abs(self.pos.y - self.game.player.pos.y) <= 200:
+        if abs(self.pos.x - self.game.player.pos.x) <= 300 and abs(self.pos.y - self.game.player.pos.y) <= 300:
             self.follow(self.game.player)
         else:
             self.vel = vec(0, 0)
@@ -280,7 +285,9 @@ class Boss(Sprite):
         self.jumping = False
         self.moving = False
         self.health = 50
-        self.directions =[]
+        # Arrow bomb stuff
+        self.arrow_directions = [vec(0.5, 0.01), vec(-0.5, 0.01), vec(0.01, 0.5), vec(0.01, -0.5), vec(0.5, 0.5), vec(-0.5, 0.5), vec(0.5, -0.5), vec(-0.5, -0.5)]
+        self.last_bomb = 0
 
     def follow(self, obj):
         # figures out what direction they need to go to follow the player
@@ -292,18 +299,22 @@ class Boss(Sprite):
     def check_hits(self):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
-            self.health -= 1
+            self.health -= len(hits)
 
-    def bomb(self):
-        for direction in self.directions:
-            Arrow(self.game, vec(self.pos.x, self.pos.y), direction)
+    def bomb(self, pos):
+        for direction in self.arrow_directions:
+            Arrow(self.game, vec(pos.x, pos.y), direction, "boss")
 
     def update(self):
         # self.animate()
-        if self.health == 0:
+        if self.health <= 0:
             self.game.player.kills += 1
             self.kill()
 
+        if pg.time.get_ticks() - self.last_bomb > 1250:
+            self.bomb(vec(uniform(self.pos.x - 300, self.pos.x + 300), uniform(self.pos.y - 300, self.pos.y + 300)))
+            self.last_bomb = pg.time.get_ticks()
+        
         if abs(self.pos.x - self.game.player.pos.x) <= 400 and abs(self.pos.y - self.game.player.pos.y) <= 400:
             self.follow(self.game.player)
         else:
@@ -319,12 +330,15 @@ class Boss(Sprite):
 
 # Copied from wall
 class Arrow(Sprite):
-    def __init__(self, game, pos, direction):
+    def __init__(self, game, pos, direction, angle):
         # Creates arrow attributes
         self.groups = game.all_sprites, game.all_arrows
         Sprite.__init__(self, self.groups)
         self.game = game
         # Changes the size and orientation of the arrow depending on the direction
+        if angle != 0:
+            direction = self.rotate_arrow(direction, angle).normalize()
+        
         self.image = pg.image.load(path.join(self.game.img_dir, "arrow.png"))
         self.image = pg.transform.scale(self.image, (self.image.width * 0.02, self.image.height * 0.02))
         self.image = pg.transform.rotate(self.image, -degrees(atan(direction.y/direction.x)))
@@ -337,6 +351,11 @@ class Arrow(Sprite):
         self.countdown = Cooldown()
         self.countdown.event_time = floor(pg.time.get_ticks()/1000)
 
+    def rotate_arrow(self, direction, angle):
+        rad = radians(angle)
+        cos_a, sin_a = cos(rad), sin(rad)
+        return vec(direction.x * cos_a - direction.y * sin_a, direction.x * sin_a + direction.y * cos_a)
+
     def update(self):
         # Countsdown till a certain time
         self.countdown.ticking()
@@ -344,8 +363,59 @@ class Arrow(Sprite):
         self.pos += self.vel
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
-        if self.countdown.delta > 1.2:
+        if self.countdown.delta > 0.8:
             self.kill()
+
+class Sword(Sprite):
+    def __init__(self, game):
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        # sword stuff
+        self.can_slice = True
+        self.slicing = False
+        self.slice_cooldown = 1250
+        self.last_slice = 0
+
+        self.angle = 0
+        self.spin_speed = 360
+        self.radius = 55
+
+        self.original_image = pg.image.load(path.join(self.game.img_dir, "sword.png"))
+        self.original_image = pg.transform.scale(self.original_image,(int(self.original_image.width * 0.05),int(self.original_image.height * 0.05)))
+
+        self.image = self.original_image.copy()
+        self.rect = self.image.get_rect()
+
+    def update(self):
+        now = pg.time.get_ticks()
+
+        if self.slicing:
+            self.angle += self.spin_speed * self.game.dt
+
+            if self.angle >= 360:
+                self.angle = 360
+                self.slicing = False
+
+        if now - self.last_slice >= self.slice_cooldown:
+            self.can_slice = True
+
+        player_pos = self.game.player.pos
+
+        if self.slicing:
+            self.angle = (self.angle + self.spin_speed * self.game.dt) % 360
+
+        offset = vec(0, -self.radius)
+        offset.rotate_ip(self.angle)
+
+        self.image = pg.transform.rotate(self.original_image, -self.angle)
+
+        self.rect = self.image.get_rect(center=player_pos + offset)
+
+        if self.game.player.kills % 5 == 0:
+            self.slice_cooldown = 1250 - (self.game.player.kills//5) * 20
+
+
 
 class Tile(Sprite):
     def __init__(self, pos, surf, groups):

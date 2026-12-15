@@ -21,6 +21,7 @@ from settings import *
 from sprites import *
 from utils import *
 from pytmx.util_pygame import load_pygame
+from math import radians
 
 # Blueprint for the whole game
 class Game:
@@ -67,6 +68,7 @@ class Game:
         self.all_tiles = pg.sprite.Group()
         self.all_arrows = pg.sprite.Group()
         self.all_zombies = pg.sprite.Group()
+        self.boss_arrows = pg.sprite.Group()
 
         # Map
         map_dir = path.join(self.img_dir, "map.tmx")
@@ -84,9 +86,9 @@ class Game:
         for obj in tmx_map.get_layer_by_name("Entities"):
             if obj.name == "Player":
                 self.player = Player(self, obj.x, obj.y)
+                self.sword = Sword(self)
             else:
                 Mob(self, obj.x, obj.y)
-                pass
 
         # plays bg music
         pg.mixer.music.load(path.join(self.snd_dir, "background_music.ogg"))
@@ -112,10 +114,18 @@ class Game:
                 self.running = False
             if event.type == pg.MOUSEBUTTONDOWN:
                 if event.button == 1:
+                    if self.sword.can_slice:
+                        self.sword.can_slice = False
+                        self.sword.last_slice = pg.time.get_ticks()
+                        self.sword.slicing = True
+                        self.sword.angle = 0
+                if event.button == 3:
                     if self.player.can_shoot:
                         self.player.can_shoot = False
                         direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
-                        Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction)
+                        Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction, -radians(360))
+                        Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction, 0)
+                        Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction, radians(360))
                         self.player.last_shot = pg.time.get_ticks()
 
     def update(self):
