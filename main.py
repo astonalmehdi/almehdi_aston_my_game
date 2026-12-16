@@ -88,7 +88,8 @@ class Game:
                 self.player = Player(self, obj.x, obj.y)
                 self.sword = Sword(self)
             else:
-                Mob(self, obj.x, obj.y)
+                # Mob(self, obj.x, obj.y)
+                pass
 
         # plays bg music
         pg.mixer.music.load(path.join(self.snd_dir, "background_music.ogg"))
@@ -118,6 +119,8 @@ class Game:
                         self.sword.can_slice = False
                         self.sword.last_slice = pg.time.get_ticks()
                         self.sword.slicing = True
+                        self.sword.can_hit = True
+                        self.sword.hide = False
                         self.sword.angle = 0
                 if event.button == 3:
                     if self.player.can_shoot:

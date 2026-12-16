@@ -3,7 +3,7 @@ from pygame.sprite import Sprite
 from settings import *
 from utils import *
 from os import path
-from math import degrees, atan, radians, sin, cos
+from math import degrees, atan2, radians, sin, cos
 from random import uniform
 
 vec = pg.math.Vector2
@@ -48,7 +48,6 @@ class Player(Sprite):
         # this provides us with raster images for use in animation or otherwise
         self.image = pg.image.load(path.join(self.game.img_dir, "Character.png"))
         self.image = pg.transform.scale(self.image, (self.image.width*0.2, self.image.width*0.3))
-        self.image.set_colorkey(BLACK)
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
@@ -117,7 +116,6 @@ class Player(Sprite):
                 self.image = self.idle_frames[self.current_frame]
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
-                # self.image.set_colorkey(BLACK)
         elif self.moving:
             if now - self.last_update > 350:
                 self.last_update = now
@@ -126,7 +124,6 @@ class Player(Sprite):
                 self.image = self.moving_frames[self.current_frame]
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
-                self.image.set_colorkey(BLACK)
 
     def check_coins(self):
         # Sees if the player collided with coins
@@ -163,7 +160,7 @@ class Player(Sprite):
         self.pos += self.vel * self.game.dt
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
-        self.image.set_colorkey(BLACK)
+        self.image.set_colorkey(PLAYER_BLACK)
         # self.check_coins()
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
@@ -180,7 +177,6 @@ class Mob(Sprite):
         # this provides us with raster images for use in animation or otherwise
         self.image = self.image = pg.image.load(path.join(self.game.img_dir, "zombie.webp"))
         self.image = pg.transform.scale(self.image, (self.image.width*0.05, self.image.width*0.05))
-        self.image.set_colorkey(WHITE)
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
@@ -224,7 +220,6 @@ class Mob(Sprite):
                 self.image = self.idle_frames[self.current_frame]
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
-                self.image.set_colorkey(BLACK)
         elif self.moving:
             if now - self.last_update > 350:
                 self.last_update = now
@@ -233,12 +228,12 @@ class Mob(Sprite):
                 self.image = self.moving_frames[self.current_frame]
                 self.rect = self.image.get_rect()
                 self.rect.bottom = bottom
-                self.image.set_colorkey(BLACK)
 
     def check_hits(self):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
+        
         if pg.sprite.collide_rect(self.game.sword, self):
             self.health -= 1
 
@@ -268,8 +263,7 @@ class Boss(Sprite):
         self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
         self.game = game
-        self.image = self.image = pg.image.load(path.join(self.game.img_dir, "boss.webp"))
-        self.image.set_colorkey(WHITE)
+        self.image = self.image = pg.image.load(path.join(self.game.img_dir, "boss.png"))
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
@@ -285,9 +279,9 @@ class Boss(Sprite):
         self.jumping = False
         self.moving = False
         self.health = 50
-        # Arrow bomb stuff
-        self.arrow_directions = [vec(0.5, 0.01), vec(-0.5, 0.01), vec(0.01, 0.5), vec(0.01, -0.5), vec(0.5, 0.5), vec(-0.5, 0.5), vec(0.5, -0.5), vec(-0.5, -0.5)]
-        self.last_bomb = 0
+        # Missile Stuff
+        self.last_missile = 0
+        self.missile()
 
     def follow(self, obj):
         # figures out what direction they need to go to follow the player
@@ -300,10 +294,12 @@ class Boss(Sprite):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
+        
+        if pg.sprite.collide_rect(self.game.sword, self):
+            self.health -= 1
 
-    def bomb(self, pos):
-        for direction in self.arrow_directions:
-            Arrow(self.game, vec(pos.x, pos.y), direction, "boss")
+    def missile(self):
+        Missile(self.game, self.rect.center)
 
     def update(self):
         # self.animate()
@@ -311,15 +307,14 @@ class Boss(Sprite):
             self.game.player.kills += 1
             self.kill()
 
-        if pg.time.get_ticks() - self.last_bomb > 1250:
-            self.bomb(vec(uniform(self.pos.x - 300, self.pos.x + 300), uniform(self.pos.y - 300, self.pos.y + 300)))
-            self.last_bomb = pg.time.get_ticks()
+        # if pg.time.get_ticks() - self.last_bomb > 1250:
         
         if abs(self.pos.x - self.game.player.pos.x) <= 400 and abs(self.pos.y - self.game.player.pos.y) <= 400:
             self.follow(self.game.player)
         else:
             self.vel = vec(0, 0)
-        
+
+        self.image.set_colorkey(BLACK)
         self.check_hits()
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
@@ -328,11 +323,11 @@ class Boss(Sprite):
         collide_with_walls(self, self.game.collision_sprites, "y")
         self.rect.center = self.hit_rect.center
 
-# Copied from wall
+# Copied from particle
 class Arrow(Sprite):
     def __init__(self, game, pos, direction, angle):
         # Creates arrow attributes
-        self.groups = game.all_sprites, game.all_arrows
+        self.groups = game.all_sprites
         Sprite.__init__(self, self.groups)
         self.game = game
         # Changes the size and orientation of the arrow depending on the direction
@@ -341,8 +336,7 @@ class Arrow(Sprite):
         
         self.image = pg.image.load(path.join(self.game.img_dir, "arrow.png"))
         self.image = pg.transform.scale(self.image, (self.image.width * 0.02, self.image.height * 0.02))
-        self.image = pg.transform.rotate(self.image, -degrees(atan(direction.y/direction.x)))
-        self.image = pg.transform.flip(self.image, True if direction.x < 0 else False, True if direction.x < 0 else False)
+        self.image = pg.transform.rotate(self.image, -degrees(atan2(direction.y, direction.x)))
         self.rect = self.image.get_rect()
         self.vel = direction * 10
         self.pos = pos
@@ -366,6 +360,42 @@ class Arrow(Sprite):
         if self.countdown.delta > 0.8:
             self.kill()
 
+# Copied from arrow
+class Missile(Sprite):
+    def __init__(self, game, pos):
+        # Creates arrow attributes
+        self.groups = game.all_sprites
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        # Changes the size
+        self.original_image = pg.image.load(path.join(self.game.img_dir, "missile.png"))
+        self.image = self.original_image
+        self.rect = self.image.get_rect()
+        self.vel = vec(0, 0)
+        self.pos = vec(pos)
+        self.rect.center = self.pos
+        # Sets a countdown so that the particles can disappear after a little
+        self.countdown = Cooldown()
+        self.countdown.event_time = floor(pg.time.get_ticks()/1000)
+
+    def follow(self):
+        # figures out what direction they need to go to follow the player
+        direction = vec(self.game.player.rect.centerx - self.rect.centerx, self.game.player.rect.centery - self.rect.centery)
+        if direction.length() > 0:
+            direction = direction.normalize()
+        self.vel = direction
+        
+
+
+    def update(self):
+        # Rotates the missile
+        self.image.set_colorkey(BLACK)
+        self.follow()
+        self.image = pg.transform.rotate(self.original_image, -degrees(atan2(self.vel.y, self.vel.x)))
+        # Moving particle
+        self.pos += self.vel * 5
+        self.rect.center = self.pos
+
 class Sword(Sprite):
     def __init__(self, game):
         self.groups = game.all_sprites
@@ -376,13 +406,14 @@ class Sword(Sprite):
         self.slicing = False
         self.slice_cooldown = 1250
         self.last_slice = 0
+        self.hide = True
 
         self.angle = 0
         self.spin_speed = 360
-        self.radius = 55
+        self.radius = 30
 
         self.original_image = pg.image.load(path.join(self.game.img_dir, "sword.png"))
-        self.original_image = pg.transform.scale(self.original_image,(int(self.original_image.width * 0.05),int(self.original_image.height * 0.05)))
+        self.original_image = pg.transform.scale(self.original_image,(int(self.original_image.width * 0.03),int(self.original_image.height * 0.03)))
 
         self.image = self.original_image.copy()
         self.rect = self.image.get_rect()
@@ -390,20 +421,20 @@ class Sword(Sprite):
     def update(self):
         now = pg.time.get_ticks()
 
+        # Prompted Chatgpt on how to make my sword spin around my Player
         if self.slicing:
             self.angle += self.spin_speed * self.game.dt
 
             if self.angle >= 360:
                 self.angle = 360
                 self.slicing = False
+                self.hide = True
 
-        if now - self.last_slice >= self.slice_cooldown:
-            self.can_slice = True
+        if not self.slicing:
+            if now - self.last_slice >= self.slice_cooldown:
+                self.can_slice = True
 
         player_pos = self.game.player.pos
-
-        if self.slicing:
-            self.angle = (self.angle + self.spin_speed * self.game.dt) % 360
 
         offset = vec(0, -self.radius)
         offset.rotate_ip(self.angle)
@@ -412,10 +443,13 @@ class Sword(Sprite):
 
         self.rect = self.image.get_rect(center=player_pos + offset)
 
+        if self.hide:
+            self.rect = self.image.get_rect(center=(-5000, -5000))
+        else:
+            pass
+
         if self.game.player.kills % 5 == 0:
             self.slice_cooldown = 1250 - (self.game.player.kills//5) * 20
-
-
 
 class Tile(Sprite):
     def __init__(self, pos, surf, groups):

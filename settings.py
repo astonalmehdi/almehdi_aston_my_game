@@ -7,7 +7,8 @@ TILESIZE = 16
 FPS = 120
 
 # COLORS
-BLACK = (10, 10, 17)
+BLACK = (0, 0, 0)
+PLAYER_BLACK = (10, 10, 17)
 WHITE = (255, 255, 255)
 RED = (255, 0, 0)
 GREEN = (0, 255, 0)
