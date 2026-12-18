@@ -45,6 +45,9 @@ class Game:
         self.snd_dir = path.join(self.game_dir, "sounds")
         self.map = Map(path.join(self.game_dir, map))
 
+        self.slice_sound = pg.mixer.Sound(path.join(self.snd_dir, "slice_sound.mp3"))
+        self.arrow_sound = pg.mixer.Sound(path.join(self.snd_dir, "arrow_sound.mp3"))
+
         # If the file doesn't exist then it creates it other wise nothing happens
         try:
             with open(self.game_save_dir, "x", encoding = "utf-8") as file:
@@ -90,11 +93,11 @@ class Game:
                 self.player = Player(self, obj.x, obj.y)
                 self.sword = Sword(self)
             else:
-                # Mob(self, obj.x, obj.y)
-                pass
+                Mob(self, obj.x, obj.y)
 
         # plays bg music
-        pg.mixer.music.load(path.join(self.snd_dir, "background_music.ogg"))
+        pg.mixer.music.load(path.join(self.snd_dir, "bg_music.mp3"))
+        pg.mixer.music.set_volume(0.5)
         pg.mixer.music.play(loops = -1)
 
     def run(self):
@@ -118,6 +121,7 @@ class Game:
             if event.type == pg.MOUSEBUTTONDOWN:
                 if event.button == 1:
                     if self.sword.can_slice:
+                        self.slice_sound.play()
                         self.sword.can_slice = False
                         self.sword.last_slice = pg.time.get_ticks()
                         self.sword.slicing = True
@@ -126,6 +130,7 @@ class Game:
                         self.sword.angle = 0
                 if event.button == 3:
                     if self.player.can_shoot:
+                        self.arrow_sound.play()
                         self.player.can_shoot = False
                         direction = vec(event.pos[0]-512.5, event.pos[1]-395).normalize()
                         Arrow(self, vec(self.player.pos.x-12, self.player.pos.y-12), direction, -radians(360))
