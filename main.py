@@ -34,6 +34,8 @@ class Game:
         self.running = True
         self.playing = True
         self.boss_spawned = False
+        self.lost = False
+        self.won = False
 
     def load_data(self, map):
         # Loads all the sprites and sounds(don't have any yet)
@@ -68,7 +70,7 @@ class Game:
         self.all_tiles = pg.sprite.Group()
         self.all_arrows = pg.sprite.Group()
         self.all_zombies = pg.sprite.Group()
-        self.boss_arrows = pg.sprite.Group()
+        self.all_missiles = pg.sprite.Group()
 
         # Map
         map_dir = path.join(self.img_dir, "map.tmx")
@@ -150,9 +152,13 @@ class Game:
     def draw(self):
         # Draws all the sprites
         self.all_sprites.custom_draw(self.player)
-        self.draw_text("Frames per second: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/2)
-        self.draw_text(f"Coins: {self.player.score}", 24, WHITE, WIDTH/2, HEIGHT/3)
-        self.draw_text(f"Highscore: {self.highscore}", 24, WHITE, WIDTH/2, HEIGHT/4)
+        if self.lost:
+            self.screen.fill(BLACK)
+            self.draw_text("GAME OVER", 24, RED, WIDTH/2, HEIGHT/2)
+        
+        if self.won:
+            self.screen.fill(BLACK)
+            self.draw_text("GOOD JOB YOU WON", 24, GREEN, WIDTH/2, HEIGHT/2)
         pg.display.flip()
 
 if __name__ == "__main__":

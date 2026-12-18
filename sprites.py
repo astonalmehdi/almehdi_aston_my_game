@@ -70,10 +70,12 @@ class Player(Sprite):
         self.can_shoot = True
         self.shoot_cooldown = 1250
         self.last_shot = 0
-        # accounting for the states of the player
-        self.jumping = False # Haven't added jump yet
-        self.moving = False
         self.kills = 0
+        # Taking damage
+        self.vulnerable = True
+        self.vulnerability = 300
+        self.last_hit = 0
+        self.health = 20
 
     def get_keys(self):
         self.vel = vec(0, 0)
@@ -133,16 +135,32 @@ class Player(Sprite):
             # Plays coin pickup sound and creates particles
             self.coin_pickup.play()
 
+    def check_hits(self):
+        hits = pg.sprite.spritecollide(self, self.game.all_zombies, False)
+        if hits:
+            self.health -= len(hits)
+            self.last_hit = pg.time.get_ticks()
+            self.vulnerable = False
+        
+        hits = pg.sprite.spritecollide(self, self.game.all_missiles, True)
+        if hits:
+            self.health -= len(hits)
+            self.last_hit = pg.time.get_ticks()
+            self.vulnerable = False
+
     def update(self):
+        if self.health <= 0:
+            self.game.lost = True
+
         # self.animate()
+        if self.vulnerable:
+            self.check_hits()
+        
         self.get_keys()
 
         if self.is_dashing:
             if pg.time.get_ticks() - self.last_dash < self.dash_duration:
-                print(self.vel)
                 self.vel *= 3
-                print(self.vel)
-                print()
             else:
                 self.is_dashing = False
 
@@ -154,6 +172,10 @@ class Player(Sprite):
             if pg.time.get_ticks() - self.last_shot  > self.shoot_cooldown:
                 self.can_shoot = True
 
+        if not self.vulnerable:
+            if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
+                self.vulnerable = True
+
         if self.kills % 5 == 0:
             self.shoot_cooldown = 1250 - (self.kills//5) * 20
         
@@ -161,7 +183,6 @@ class Player(Sprite):
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
         self.image.set_colorkey(PLAYER_BLACK)
-        # self.check_coins()
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
         self.hit_rect.centery = self.pos.y
@@ -188,9 +209,10 @@ class Mob(Sprite):
         # animation stuff
         self.current_frame = 0
         self.last_update = 0
-        # accounting for the states of the player
-        self.jumping = False
-        self.moving = False
+        # Taking damage
+        self.vulnerable = True
+        self.vulnerability = 300
+        self.last_hit = 0
         self.health = 3
 
     def jump(self):
@@ -233,12 +255,23 @@ class Mob(Sprite):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
+            self.vulnerable = False
+            self.last_hit = pg.time.get_ticks()
         
         if pg.sprite.collide_rect(self.game.sword, self):
             self.health -= 1
+            self.vulnerable = False
+            self.last_hit = pg.time.get_ticks()
 
     def update(self):
         # self.animate()
+        if self.vulnerable:
+            self.check_hits()
+
+        if not self.vulnerable:
+            if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
+                self.vulnerable = True
+        
         if self.health <= 0:
             self.game.player.kills += 1
             self.kill()
@@ -248,7 +281,6 @@ class Mob(Sprite):
         else:
             self.vel = vec(0, 0)
         
-        self.check_hits()
         self.image.set_colorkey(WHITE)
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
@@ -275,13 +307,14 @@ class Boss(Sprite):
         # animation stuff
         self.current_frame = 0
         self.last_update = 0
-        # accounting for the states of the player
-        self.jumping = False
-        self.moving = False
         self.health = 50
         # Missile Stuff
         self.last_missile = 0
-        self.missile()
+        self.missile_cooldown = 3000
+        # Taking damage
+        self.vulnerable = True
+        self.vulnerability = 300
+        self.last_hit = 0
 
     def follow(self, obj):
         # figures out what direction they need to go to follow the player
@@ -294,20 +327,31 @@ class Boss(Sprite):
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
+            self.vulnerable = False
+            self.last_hit = pg.time.get_ticks()
         
         if pg.sprite.collide_rect(self.game.sword, self):
             self.health -= 1
-
-    def missile(self):
-        Missile(self.game, self.rect.center)
+            self.vulnerable = False
+            self.last_hit = pg.time.get_ticks()
 
     def update(self):
         # self.animate()
+        if self.vulnerable:
+            self.check_hits()
+
+        if not self.vulnerable:
+            if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
+                self.vulnerable = True
+        
         if self.health <= 0:
+            self.game.won = True
             self.game.player.kills += 1
             self.kill()
 
-        # if pg.time.get_ticks() - self.last_bomb > 1250:
+        if pg.time.get_ticks() - self.last_missile >= self.missile_cooldown:
+            Missile(self.game, self.rect.center)
+            self.last_missile = pg.time.get_ticks()
         
         if abs(self.pos.x - self.game.player.pos.x) <= 400 and abs(self.pos.y - self.game.player.pos.y) <= 400:
             self.follow(self.game.player)
@@ -315,7 +359,6 @@ class Boss(Sprite):
             self.vel = vec(0, 0)
 
         self.image.set_colorkey(BLACK)
-        self.check_hits()
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
         collide_with_walls(self, self.game.collision_sprites, "x")
@@ -364,7 +407,7 @@ class Arrow(Sprite):
 class Missile(Sprite):
     def __init__(self, game, pos):
         # Creates arrow attributes
-        self.groups = game.all_sprites
+        self.groups = game.all_sprites, game.all_missiles
         Sprite.__init__(self, self.groups)
         self.game = game
         # Changes the size
@@ -384,17 +427,19 @@ class Missile(Sprite):
         if direction.length() > 0:
             direction = direction.normalize()
         self.vel = direction
-        
-
 
     def update(self):
+        # Countsdown till a certain time
+        self.countdown.ticking()
         # Rotates the missile
         self.image.set_colorkey(BLACK)
         self.follow()
         self.image = pg.transform.rotate(self.original_image, -degrees(atan2(self.vel.y, self.vel.x)))
         # Moving particle
-        self.pos += self.vel * 5
+        self.pos += self.vel * 7
         self.rect.center = self.pos
+        if self.countdown.delta > 10:
+            self.kill()
 
 class Sword(Sprite):
     def __init__(self, game):
