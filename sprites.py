@@ -95,12 +95,6 @@ class Player(Sprite):
             self.is_dashing = True
             self.last_dash = pg.time.get_ticks()
 
-    # def slice(self):
-
-
-    def jump(self):
-        pass
-
     def load_images(self):
         # Loads sprites for player
         # self.idle_frames = [pg.image.load(path.join(self.game.img_dir, "tarun venkat.jpg"))]
@@ -136,6 +130,8 @@ class Player(Sprite):
             self.coin_pickup.play()
 
     def check_hits(self):
+        # Checks whether the player should take damage from anything
+
         hits = pg.sprite.spritecollide(self, self.game.all_zombies, False)
         if hits:
             self.health -= len(hits)
@@ -149,21 +145,25 @@ class Player(Sprite):
             self.vulnerable = False
 
     def update(self):
+        # If the player runs out of health then it sets game.lost to True which causes the lose screen to appear
+
         if self.health <= 0:
             self.game.lost = True
 
-        # self.animate()
+        # Checks for damage
         if self.vulnerable:
             self.check_hits()
         
         self.get_keys()
 
+        # If the player is dashing than it will triple its veloctiy
         if self.is_dashing:
             if pg.time.get_ticks() - self.last_dash < self.dash_duration:
                 self.vel *= 3
             else:
                 self.is_dashing = False
 
+        # Checks whether the cooldown for certain actions are over
         if not self.can_dash:
             if pg.time.get_ticks() - self.last_dash > self.dash_cooldown:
                 self.can_dash = True
@@ -176,9 +176,11 @@ class Player(Sprite):
             if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
                 self.vulnerable = True
 
+        # Decreases cooldown for shooting the more kills you have
         if self.kills % 5 == 0:
             self.shoot_cooldown = 1250 - (self.kills//5) * 20
-        
+
+        # Updates position
         self.pos += self.vel * self.game.dt
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
@@ -215,9 +217,6 @@ class Mob(Sprite):
         self.last_hit = 0
         self.health = 3
 
-    def jump(self):
-        pass
-
     def follow(self, obj):
         # figures out what direction they need to go to follow the player
         direction = vec(obj.rect.centerx - self.rect.centerx, obj.rect.centery - self.rect.centery)
@@ -252,6 +251,7 @@ class Mob(Sprite):
                 self.rect.bottom = bottom
 
     def check_hits(self):
+        # Checks whether it gets hit from arrows or sword
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
@@ -264,23 +264,27 @@ class Mob(Sprite):
             self.last_hit = pg.time.get_ticks()
 
     def update(self):
-        # self.animate()
+        # Checks for damage
         if self.vulnerable:
             self.check_hits()
 
+        # The enemy becomes immune after taking damage for a little and resets it here
         if not self.vulnerable:
             if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
                 self.vulnerable = True
-        
+
+        # Increases player kill count
         if self.health <= 0:
             self.game.player.kills += 1
             self.kill()
 
+        # Checks whether the player is close to the mob and if so then it will follow the player
         if abs(self.pos.x - self.game.player.pos.x) <= 300 and abs(self.pos.y - self.game.player.pos.y) <= 300:
             self.follow(self.game.player)
         else:
             self.vel = vec(0, 0)
-        
+
+        # Updates position
         self.image.set_colorkey(WHITE)
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
@@ -324,6 +328,7 @@ class Boss(Sprite):
         self.vel = direction
     
     def check_hits(self):
+        # Checks whether it gets hit from arrows or sword
         hits = pg.sprite.spritecollide(self, self.game.all_arrows, True)
         if hits:
             self.health -= len(hits)
@@ -336,28 +341,33 @@ class Boss(Sprite):
             self.last_hit = pg.time.get_ticks()
 
     def update(self):
-        # self.animate()
+        # Checks for damage
         if self.vulnerable:
             self.check_hits()
 
+        # The enemy becomes immune after taking damage for a little and resets it here
         if not self.vulnerable:
             if pg.time.get_ticks() - self.last_hit  > self.vulnerability:
                 self.vulnerable = True
-        
+
+        # Increases player kill count
         if self.health <= 0:
             self.game.won = True
             self.game.player.kills += 1
             self.kill()
 
+        # Makes the boss shoot missiles every now and then
         if pg.time.get_ticks() - self.last_missile >= self.missile_cooldown:
             Missile(self.game, self.rect.center)
             self.last_missile = pg.time.get_ticks()
-        
+
+        # Checks whether the player is close to the boss and if so then it will follow the player        
         if abs(self.pos.x - self.game.player.pos.x) <= 400 and abs(self.pos.y - self.game.player.pos.y) <= 400:
             self.follow(self.game.player)
         else:
             self.vel = vec(0, 0)
 
+        # Updates position
         self.image.set_colorkey(BLACK)
         self.pos += self.vel * self.speed * self.game.dt
         self.hit_rect.centerx = self.pos.x
@@ -389,6 +399,7 @@ class Arrow(Sprite):
         self.countdown.event_time = floor(pg.time.get_ticks()/1000)
 
     def rotate_arrow(self, direction, angle):
+        # Prompted Chatgpt on how to figure out the right angle to turn the arrow
         rad = radians(angle)
         cos_a, sin_a = cos(rad), sin(rad)
         return vec(direction.x * cos_a - direction.y * sin_a, direction.x * sin_a + direction.y * cos_a)
@@ -400,17 +411,17 @@ class Arrow(Sprite):
         self.pos += self.vel
         self.rect.x = self.pos.x
         self.rect.y = self.pos.y
+        # Kills arrow if it doesn't hit anything for a little
         if self.countdown.delta > 0.8:
             self.kill()
 
 # Copied from arrow
 class Missile(Sprite):
     def __init__(self, game, pos):
-        # Creates arrow attributes
+        # Creates missile attributes
         self.groups = game.all_sprites, game.all_missiles
         Sprite.__init__(self, self.groups)
         self.game = game
-        # Changes the size
         self.original_image = pg.image.load(path.join(self.game.img_dir, "missile.png"))
         self.image = self.original_image
         self.rect = self.image.get_rect()
@@ -431,11 +442,10 @@ class Missile(Sprite):
     def update(self):
         # Countsdown till a certain time
         self.countdown.ticking()
-        # Rotates the missile
         self.image.set_colorkey(BLACK)
         self.follow()
+        # Rotates the missile towards wherever the player is cuz its a homing missile
         self.image = pg.transform.rotate(self.original_image, -degrees(atan2(self.vel.y, self.vel.x)))
-        # Moving particle
         self.pos += self.vel * 7
         self.rect.center = self.pos
         if self.countdown.delta > 10:
@@ -488,11 +498,13 @@ class Sword(Sprite):
 
         self.rect = self.image.get_rect(center=player_pos + offset)
 
+        # This just puts the sword off screen so that when you are not attacking you don't see it
         if self.hide:
             self.rect = self.image.get_rect(center=(-5000, -5000))
         else:
             pass
 
+        # Decreases cooldown for slicing the more kills you have
         if self.game.player.kills % 5 == 0:
             self.slice_cooldown = 1250 - (self.game.player.kills//5) * 20
 
